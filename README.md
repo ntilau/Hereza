@@ -219,3 +219,39 @@ This is a greenfield design repository. Issues and pull requests are welcome for
 - `hw/` — enclosure mechanical design (pending)
 - `fw/` — RISC-V bootloader and firmware sources (pending)
 - `docs/` — assembly guides, pinouts, schematics (pending)
+
+## Cluster Architecture
+
+There is **no hard cluster limit** in the current Hereza design. How many units you can cluster depends on the K3-CoM260 carrier's I/O specs, power budget, and physical constraints — all of which need to be confirmed from the datasheet (`docs/datasheets.md`).
+
+### Constraints to confirm before clustering
+
+| Constraint | What to check on the carrier |
+|---|---|
+| **Network** | How many Ethernet ports per board, and at what speed (1GbE / 2.5GbE / 10GbE)? This bounds switch ports and uplink bandwidth. |
+| **Storage networking** | If you want shared/networked storage beyond local RAID 1, you'll need NICs capable of NFS/iSCSI/Ceph traffic. |
+| **Power** | Per-node PSU wattage × node count must stay under your PDU/breaker capacity. |
+| **Physical space & cooling** | Enclosure size (from `hw/`) determines how many fit per rack/U; thermal design determines sustainable heat density. |
+| **Out-of-band management** | The dev kit likely lacks BMC/IPMI — at scale, remote power cycling and console access become painful. |
+
+### Suggested cluster sizes
+
+- **Small HA / edge cluster:** 3–7 nodes — enough for quorum, replication, and rolling updates
+- **Scale-out:** 10+ nodes — requires switch ports and power/thermal headroom
+- **Large scale:** Usually implies moving to rack-mount servers with redundant networking and BMC
+
+### Recommended topology
+
+1. **Network:** One data NIC per node connected to a cluster switch; optionally a second NIC for management/storage traffic.
+2. **Storage:** Local RAID 1 + LUKS on each node (as documented in the SW section). For shared storage, layer Ceph, GlusterFS, or NFS over the network.
+3. **Orchestration:** Kubernetes (k3s/microk8s), Docker Swarm, or bare-metal Ansible — pick based on operational familiarity.
+4. **Power:** One PSU per node, fed from a PDU with breaker headroom for peak draw.
+
+### What to decide before picking a number
+
+1. How many NICs does each Hereza node have, and at what speed?
+2. What orchestration will you run (Kubernetes, Docker Swarm, Ansible)?
+3. What is your power budget per rack/U?
+4. Do you need out-of-band management (BMC/IPMI)?
+
+Once you have the K3-CoM260 datasheet, fill in `docs/datasheets.md` and revisit this section to size the cluster concretely.
