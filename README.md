@@ -222,36 +222,34 @@ This is a greenfield design repository. Issues and pull requests are welcome for
 
 ## Cluster Architecture
 
-There is **no hard cluster limit** in the current Hereza design. How many units you can cluster depends on the K3-CoM260 carrier's I/O specs, power budget, and physical constraints — all of which need to be confirmed from the datasheet (`docs/datasheets.md`).
+There is **no hard cluster limit** in the current Hereza design. The practical ceiling depends on the K3-CoM260 carrier's confirmed specs (see `docs/datasheets.md`):
 
-### Constraints to confirm before clustering
-
-| Constraint | What to check on the carrier |
-|---|---|
-| **Network** | How many Ethernet ports per board, and at what speed (1GbE / 2.5GbE / 10GbE)? This bounds switch ports and uplink bandwidth. |
-| **Storage networking** | If you want shared/networked storage beyond local RAID 1, you'll need NICs capable of NFS/iSCSI/Ceph traffic. |
-| **Power** | Per-node PSU wattage × node count must stay under your PDU/breaker capacity. |
-| **Physical space & cooling** | Enclosure size (from `hw/`) determines how many fit per rack/U; thermal design determines sustainable heat density. |
-| **Out-of-band management** | The dev kit likely lacks BMC/IPMI — at scale, remote power cycling and console access become painful. |
+| Constraint | K3-CoM260 value | Clustering implication |
+|---|---|---|
+| **Network** | 1 × RJ45 Gigabit Ethernet (10/100/1000M) | 1 Gbps per node; a 24-port 1 GbE switch supports ~24 nodes; uplink becomes the bottleneck |
+| **Storage networking** | 1 GbE only (no dedicated storage NIC) | NFS/iSCSI/Ceph traffic shares the same 1 GbE uplink; consider the free M.2 E-Key slot for a 2.5GbE/10GbE PCIe card |
+| **Power** | 19V/2.37A (~45W) or 12V/5A (60W) DCIN | A 15A/120V circuit (~1800W) supports ~30 nodes at 60W, less with switch/PDU overhead |
+| **Physical space** | Baseboard 100 × 70 mm; module 69.6 × 45 mm | Compact, high rack density possible with custom enclosure (`hw/`) |
+| **Out-of-band mgmt** | No BMC/IPMI | Remote power cycling requires smart PDU or external solution at scale |
 
 ### Suggested cluster sizes
 
 - **Small HA / edge cluster:** 3–7 nodes — enough for quorum, replication, and rolling updates
-- **Scale-out:** 10+ nodes — requires switch ports and power/thermal headroom
-- **Large scale:** Usually implies moving to rack-mount servers with redundant networking and BMC
+- **Scale-out:** 10–24 nodes — fits on one 24-port 1 GbE switch; uplink bandwidth becomes the limit
+- **Large scale:** 25+ nodes — requires multiple switches, faster uplinks, smart PDUs; consider adding 2.5GbE/10GbE NICs via the free M.2 E-Key slot
 
 ### Recommended topology
 
-1. **Network:** One data NIC per node connected to a cluster switch; optionally a second NIC for management/storage traffic.
+1. **Network:** One GbE port per node connected to a cluster switch; optionally use the free M.2 E-Key slot for a 2.5GbE/10GbE PCIe card for storage traffic.
 2. **Storage:** Local RAID 1 + LUKS on each node (as documented in the SW section). For shared storage, layer Ceph, GlusterFS, or NFS over the network.
 3. **Orchestration:** Kubernetes (k3s/microk8s), Docker Swarm, or bare-metal Ansible — pick based on operational familiarity.
-4. **Power:** One PSU per node, fed from a PDU with breaker headroom for peak draw.
+4. **Power:** One PSU per node (12V/5A or 19V/2.37A DCIN), fed from a PDU with breaker headroom for peak draw. Consider a smart PDU for remote power cycling (no BMC on board).
 
 ### What to decide before picking a number
 
-1. How many NICs does each Hereza node have, and at what speed?
+1. Will you add a faster NIC via the M.2 E-Key slot for storage traffic?
 2. What orchestration will you run (Kubernetes, Docker Swarm, Ansible)?
-3. What is your power budget per rack/U?
-4. Do you need out-of-band management (BMC/IPMI)?
+3. What is your power budget per rack/U (45–60W per node)?
+4. How will you handle remote power cycling without BMC/IPMI?
 
-Once you have the K3-CoM260 datasheet, fill in `docs/datasheets.md` and revisit this section to size the cluster concretely.
+Once you've reviewed the datasheet links in `docs/datasheets.md`, revisit this section to size the cluster concretely.
