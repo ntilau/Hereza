@@ -43,7 +43,7 @@ For the RAID 1 mirror, using two **different SSD models or batches** (e.g., the 
 
 ## License
 
-Open hardware design. Licensed under the GNU Affero General Public License v3 or later — see `LICENSE`.
+Open hardware design. Licensed under the CERN Open Hardware Licence Version 2, Strongly Reciprocal variant — see `LICENSE`.
 
 ## Software — RAID 1 on Ubuntu 26.10
 
